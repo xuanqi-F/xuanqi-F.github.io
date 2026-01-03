@@ -1,0 +1,34 @@
+{
+  "profiles": [
+    {
+      "cluster_id": 0,
+      "labels": {
+        "ANXTEST": "低",
+        "METACOG": "高",
+        "READMOT": "高"
+      },
+      "size": 4,
+      "title": "高阅读动机-高阅读元认知/策略-低考试/阅读焦虑型",
+      "z_means": {
+        "ANXTEST": -0.978702595241099,
+        "METACOG": 0.680681427602041,
+        "READMOT": 0.9374999999999999
+      }
+    },
+    {
+      "cluster_id": 1,
+      "labels": {
+        "ANXTEST": "高",
+        "METACOG": "低",
+        "READMOT": "低"
+      },
+      "size": 5,
+      "title": "高考试/阅读焦虑-低阅读动机型",
+      "z_means": {
+        "ANXTEST": 0.7829620761928794,
+        "METACOG": -0.5445451420816332,
+        "READMOT": -0.75
+      }
+    }
+  ]
+}

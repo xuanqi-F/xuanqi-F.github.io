@@ -1,0 +1,24 @@
+{
+  "clustering": {
+    "algorithm": "kmeans",
+    "k": null,
+    "k_final": 2,
+    "k_max": 10,
+    "k_min": 2,
+    "random_seed": 42,
+    "stability_runs": 20
+  },
+  "dataset_id": "ds_bdaf63a3bd814cfab435b7abba7f79df",
+  "preprocess": {
+    "imputer": "median",
+    "pca_enabled": false,
+    "pca_variance_ratio": 0.9,
+    "scaler": "standard"
+  },
+  "ruleset": "default",
+  "selected_features": [
+    "METACOG",
+    "READMOT",
+    "ANXTEST"
+  ]
+}
