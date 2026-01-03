@@ -1,0 +1,46 @@
+{
+  "points": [
+    {
+      "calinski_harabasz": 11.104599801002808,
+      "davies_bouldin": 0.732024005946786,
+      "k": 2,
+      "silhouette": 0.4203607064620872
+    },
+    {
+      "calinski_harabasz": 9.94052375747355,
+      "davies_bouldin": 0.7293261630298596,
+      "k": 3,
+      "silhouette": 0.3489321840370024
+    },
+    {
+      "calinski_harabasz": 8.184275627508631,
+      "davies_bouldin": 0.5841951799452384,
+      "k": 4,
+      "silhouette": 0.2502772624366548
+    },
+    {
+      "calinski_harabasz": 8.387974919904869,
+      "davies_bouldin": 0.6460159760895092,
+      "k": 5,
+      "silhouette": 0.21762045006698136
+    },
+    {
+      "calinski_harabasz": 10.606362985817016,
+      "davies_bouldin": 0.4544306516078008,
+      "k": 6,
+      "silhouette": 0.22227997945379238
+    },
+    {
+      "calinski_harabasz": 9.894004118354513,
+      "davies_bouldin": 0.31500600047964955,
+      "k": 7,
+      "silhouette": 0.14305714056941377
+    },
+    {
+      "calinski_harabasz": 9.825558842271935,
+      "davies_bouldin": 0.22518688628312405,
+      "k": 8,
+      "silhouette": 0.06260169726989702
+    }
+  ]
+}

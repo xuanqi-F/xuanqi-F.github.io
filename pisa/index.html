@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PISA 阅读聚类系统（最小演示）</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <style>
+      .pisa-wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+      .pisa-card { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 16px; margin: 12px 0; }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .row > * { flex: 1; min-width: 260px; }
+      label { display: block; font-weight: 600; margin: 8px 0 4px; }
+      input[type="text"], input[type="number"] { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; }
+      input[type="file"] { width: 100%; }
+      button { padding: 10px 14px; border: 1px solid #ddd; border-radius: 6px; background: #111; color: #fff; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: not-allowed; }
+      .small { color: #666; font-size: 12px; }
+      pre { background: #0b1020; color: #d6e1ff; padding: 12px; border-radius: 8px; overflow:auto; }
+      .features { columns: 2; column-gap: 16px; }
+      .features label { font-weight: 400; margin: 4px 0; display: inline-block; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; }
+      th { background: #fafafa; }
+    </style>
+  </head>
+  <body>
+    <div class="pisa-wrap">
+      <h2>PISA 2018 阅读：聚类与跨国差异（最小演示页）</h2>
+      <p class="small">后端默认：<code>http://127.0.0.1:8000</code>（可改）。打开后端 Swagger：<code>/docs</code>。</p>
+
+      <div class="pisa-card">
+        <div class="row">
+          <div>
+            <label>API Base URL</label>
+            <input id="apiBase" type="text" value="http://127.0.0.1:8000" />
+          </div>
+          <div>
+            <label>数据文件（CSV/TSV/Parquet）</label>
+            <input id="dataFile" type="file" />
+            <div class="small">真实 PISA 数据请先准备好；本仓库提供后端示例：<code>/workspace/backend/examples</code>。</div>
+          </div>
+          <div>
+            <label>变量字典（JSON）</label>
+            <input id="dictFile" type="file" />
+            <div class="small">字段名不固定，用字典映射：国家列、PV 列、特征池等。</div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="row">
+          <div style="flex:0 0 auto; min-width:auto">
+            <button id="btnUpload">上传并读取特征</button>
+          </div>
+          <div style="flex:0 0 auto; min-width:auto">
+            <button id="btnTrain" disabled>训练聚类</button>
+          </div>
+          <div style="flex:0 0 auto; min-width:auto">
+            <button id="btnExport" disabled>下载导出 ZIP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pisa-card">
+        <h3>特征选择</h3>
+        <div id="featureBox" class="features small">请先上传数据与变量字典。</div>
+        <div class="row" style="margin-top:12px">
+          <div>
+            <label>K（留空=自动推荐）</label>
+            <input id="kFixed" type="number" min="2" placeholder="例如：4" />
+          </div>
+          <div>
+            <label>算法</label>
+            <select id="algo" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px">
+              <option value="kmeans">KMeans</option>
+              <option value="agglomerative">层次聚类（Ward）</option>
+            </select>
+          </div>
+          <div>
+            <label>自动 K 范围</label>
+            <div class="row">
+              <input id="kMin" type="number" min="2" value="2" />
+              <input id="kMax" type="number" min="2" value="10" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pisa-card">
+        <h3>结果预览</h3>
+        <div id="resultBox" class="small">尚未训练。</div>
+      </div>
+
+      <div class="pisa-card">
+        <h3>调试输出</h3>
+        <pre id="log"></pre>
+      </div>
+    </div>
+
+    <script src="/js/jquery-3.6.4.min.js"></script>
+    <script>
+      let datasetId = null;
+      let modelId = null;
+      let featurePool = [];
+
+      function log(x) {
+        const el = document.getElementById('log');
+        el.textContent = (typeof x === 'string' ? x : JSON.stringify(x, null, 2)) + "\\n" + el.textContent;
+      }
+
+      function api(path) {
+        const base = document.getElementById('apiBase').value.replace(/\\/$/, '');
+        return base + path;
+      }
+
+      function getSelectedFeatures() {
+        return $('input[name="feat"]:checked').map((_, el) => $(el).val()).get();
+      }
+
+      async function upload() {
+        const dataFile = $('#dataFile')[0].files[0];
+        const dictFile = $('#dictFile')[0].files[0];
+        if (!dataFile || !dictFile) throw new Error('请同时选择数据文件与变量字典 JSON');
+
+        // 1) upload dataset
+        const fd = new FormData();
+        fd.append('file', dataFile);
+        let r = await fetch(api('/api/datasets/upload'), { method: 'POST', body: fd });
+        if (!r.ok) throw new Error(await r.text());
+        const ds = await r.json();
+        datasetId = ds.dataset_id;
+        log({ uploaded_dataset: ds });
+
+        // 2) upload dictionary
+        const dictText = await dictFile.text();
+        const dictJson = JSON.parse(dictText);
+        r = await fetch(api(`/api/datasets/${datasetId}/dictionary`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dictJson)
+        });
+        if (!r.ok) throw new Error(await r.text());
+        const ok = await r.json();
+        log({ saved_dictionary: ok });
+
+        // 3) summary (to get feature_pool)
+        r = await fetch(api(`/api/datasets/${datasetId}/summary`));
+        if (!r.ok) throw new Error(await r.text());
+        const summary = await r.json();
+        featurePool = summary.feature_pool || [];
+        renderFeatures(featurePool);
+
+        $('#btnTrain').prop('disabled', false);
+      }
+
+      function renderFeatures(pool) {
+        if (!pool.length) {
+          $('#featureBox').html('变量字典里没有 feature_pool，无法勾选特征。');
+          return;
+        }
+        const html = pool.map(f => {
+          const label = (f.name ? f.name + '：' : '') + f.column + (f.dimension ? `（${f.dimension}）` : '');
+          return `<div><label><input type="checkbox" name="feat" value="${f.column}" checked /> ${label}</label></div>`;
+        }).join('');
+        $('#featureBox').html(html);
+      }
+
+      async function train() {
+        const feats = getSelectedFeatures();
+        if (!datasetId) throw new Error('请先上传数据/字典');
+        if (feats.length < 2) throw new Error('至少选择 2 个特征用于聚类');
+
+        const kFixed = $('#kFixed').val();
+        const payload = {
+          dataset_id: datasetId,
+          selected_features: feats,
+          preprocess: { imputer: 'median', scaler: 'standard', pca_enabled: false, pca_variance_ratio: 0.9 },
+          clustering: {
+            algorithm: $('#algo').val(),
+            k: (kFixed === '' ? null : parseInt(kFixed, 10)),
+            k_min: parseInt($('#kMin').val(), 10),
+            k_max: parseInt($('#kMax').val(), 10),
+            random_seed: 42,
+            stability_runs: 20
+          }
+        };
+
+        let r = await fetch(api('/api/models/train'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!r.ok) throw new Error(await r.text());
+        const tr = await r.json();
+        modelId = tr.model_id;
+        log({ train_response: tr });
+
+        // fetch key views
+        const [profiles, dist, validity, rec] = await Promise.all([
+          fetch(api(`/api/models/${modelId}/profiles`)).then(x => x.json()),
+          fetch(api(`/api/models/${modelId}/country-distribution`)).then(x => x.json()),
+          fetch(api(`/api/models/${modelId}/validity`)).then(x => x.json()),
+          fetch(api(`/api/models/${modelId}/recommendations`)).then(x => x.json())
+        ]);
+
+        renderResults(tr, profiles, dist, validity, rec);
+        $('#btnExport').prop('disabled', false);
+      }
+
+      function renderResults(tr, profiles, dist, validity, rec) {
+        let html = '';
+        html += `<div><b>model_id</b>: <code>${tr.model_id}</code> | <b>k</b>: ${tr.k} | <b>algorithm</b>: ${tr.algorithm}</div>`;
+        if (tr.stability_mean_ari !== null) html += `<div><b>稳定性(ARI)</b>: ${tr.stability_mean_ari.toFixed(3)}</div>`;
+
+        // profiles
+        html += '<h4 style="margin-top:12px">画像（Cluster Profiles）</h4>';
+        html += '<table><thead><tr><th>cluster</th><th>size</th><th>title</th><th>labels</th></tr></thead><tbody>';
+        (profiles.profiles || []).forEach(p => {
+          const labels = Object.entries(p.labels || {}).map(([k,v]) => `${k}:${v}`).join('，');
+          html += `<tr><td>${p.cluster_id}</td><td>${p.size}</td><td>${p.title}</td><td>${labels}</td></tr>`;
+        });
+        html += '</tbody></table>';
+
+        // distribution (first 10)
+        html += '<h4 style="margin-top:12px">国家×类别占比（前 10 行）</h4>';
+        html += '<table><thead><tr><th>country</th><th>total</th><th>proportions</th></tr></thead><tbody>';
+        (dist.rows || []).slice(0,10).forEach(r => {
+          html += `<tr><td>${r.country}</td><td>${r.total}</td><td><code>${JSON.stringify(r.proportions)}</code></td></tr>`;
+        });
+        html += '</tbody></table>';
+
+        // validity
+        html += '<h4 style="margin-top:12px">阅读效度（按 PV 均值）</h4>';
+        html += `<div class="small">using: <code>${validity.using}</code></div>`;
+        html += '<table><thead><tr><th>cluster</th><th>n</th><th>pv_mean</th><th>pv_std</th></tr></thead><tbody>';
+        (validity.rows || []).forEach(r => {
+          html += `<tr><td>${r.cluster_id}</td><td>${r.n}</td><td>${r.pv_mean ?? ''}</td><td>${r.pv_std ?? ''}</td></tr>`;
+        });
+        html += '</tbody></table>';
+
+        // recommendations (country first 10)
+        html += '<h4 style="margin-top:12px">国家建议（前 10 行）</h4>';
+        html += '<table><thead><tr><th>country</th><th>top_clusters</th><th>recommendations</th></tr></thead><tbody>';
+        (rec.by_country || []).slice(0,10).forEach(r => {
+          const recTitles = (r.recommendations || []).map(x => x.title).join('；');
+          html += `<tr><td>${r.country}</td><td>${JSON.stringify(r.top_clusters)}</td><td>${recTitles}</td></tr>`;
+        });
+        html += '</tbody></table>';
+
+        $('#resultBox').html(html);
+      }
+
+      async function doExport() {
+        if (!modelId) throw new Error('请先训练模型');
+        window.open(api(`/api/models/${modelId}/export`), '_blank');
+      }
+
+      $('#btnUpload').on('click', async () => {
+        try { await upload(); } catch (e) { log({ error: String(e) }); alert(String(e)); }
+      });
+      $('#btnTrain').on('click', async () => {
+        try { await train(); } catch (e) { log({ error: String(e) }); alert(String(e)); }
+      });
+      $('#btnExport').on('click', async () => {
+        try { await doExport(); } catch (e) { log({ error: String(e) }); alert(String(e)); }
+      });
+    </script>
+  </body>
+</html>
+

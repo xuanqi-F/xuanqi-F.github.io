@@ -1,0 +1,29 @@
+{
+  "dataset_name": "sample_student",
+  "id_column": null,
+  "country_column": "CNT",
+  "missing_codes_global": [7, 8, 9, 99, 999, 9999],
+  "pv_columns": [
+    "PV1READ",
+    "PV2READ",
+    "PV3READ",
+    "PV4READ",
+    "PV5READ",
+    "PV6READ",
+    "PV7READ",
+    "PV8READ",
+    "PV9READ",
+    "PV10READ"
+  ],
+  "feature_pool": [
+    { "name": "阅读元认知", "column": "METACOG", "dimension": "metacognition" },
+    { "name": "阅读动机", "column": "READMOT", "dimension": "motivation" },
+    { "name": "焦虑", "column": "ANXTEST", "dimension": "anxiety" }
+  ],
+  "display_names": {
+    "METACOG": "阅读元认知/策略",
+    "READMOT": "阅读动机",
+    "ANXTEST": "考试/阅读焦虑"
+  }
+}
+
